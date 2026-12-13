@@ -1,4 +1,3 @@
-cat > routes/auth.js <<'EOF'
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -147,4 +146,3 @@ router.post("/reset-password/:token", authLimiter,
 );
 
 export default router;
-EOF

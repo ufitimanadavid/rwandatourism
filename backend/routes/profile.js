@@ -1,4 +1,3 @@
-cat > routes/profile.js <<'EOF'
 import { Router } from "express";
 import { body } from "express-validator";
 import { pool } from "../config/db.js";
@@ -133,4 +132,3 @@ router.delete("/avatar", requireAuth, async (req, res, next) => {
 });
 
 export default router;
-EOF
