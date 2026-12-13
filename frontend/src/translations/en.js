@@ -1,0 +1,16 @@
+export default {
+  nav: { home: "Home", destinations: "Destinations", parks: "National Parks", lakes: "Lakes", nature: "Nature & Attractions",
+    about: "About", contact: "Contact", map: "Map", climate: "Climate & Nature", apply: "Apply / Book",
+    login: "Login", register: "Register", logout: "Logout", dashboard: "My Dashboard", admin: "Admin" },
+  hero: { title: "DISCOVER THE BEAUTY OF RWANDA",
+    subtitle: "Explore the land of a thousand hills, discover breathtaking landscapes, experience unforgettable adventures and enjoy the beauty of Rwanda.",
+    explore: "Explore Rwanda", plan: "Plan Your Visit", apply: "Apply Now", search: "Search destinations..." },
+  home: { featured: "Featured Destinations", featuredSub: "Parks, lakes and landscapes worth the journey",
+    climate: "Climate, Nature & Sustainable Tourism", climateText: "Learn how nature draws visitors to Rwanda and how we can protect it.", learn: "Learn more" },
+  common: { search: "Search", all: "All", view: "View details", directions: "Get directions", submit: "Submit",
+    loading: "Loading...", none: "No results found", save: "Save", language: "Language", theme: "Theme" },
+  auth: { email: "Email", password: "Password", fullName: "Full name", phone: "Phone", country: "Country",
+    confirm: "Confirm password", remember: "Remember me", forgot: "Forgot password?", terms: "I accept the Terms and Conditions",
+    loginTitle: "Welcome back", registerTitle: "Create your account", haveAccount: "Already have an account?", noAccount: "No account yet?" },
+  footer: { tagline: "Discover Rwanda. Experience Africa.", rights: "All rights reserved." },
+};

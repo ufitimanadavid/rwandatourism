@@ -1,0 +1,23 @@
+NEW FILES
+  database/migrations/002_messaging_media_profile.sql
+  backend/scripts/migrate.js
+  backend/utils/upload.js
+  backend/routes/profile.js
+  backend/routes/messages.js
+  backend/routes/media.js
+  frontend/src/pages/Messages.jsx
+  frontend/src/pages/ProfileSettings.jsx
+  frontend/src/components/{Avatar,AuthMedia,Thread,AdminMedia,PublishedMedia}.jsx
+  frontend/src/hooks/useUnread.js
+  frontend/src/data/mediaCategories.js
+MODIFIED FILES (small, additive edits)
+  backend/server.js            (mount 3 routes, public static only for profiles/media, upload error handling)
+  backend/routes/auth.js       (profile_image added to the user object)
+  backend/package.json         (npm run migrate)
+  frontend/src/App.jsx         (routes /messages, /profile)
+  frontend/src/components/Navbar.jsx   (messages icon + unread badge + avatar when logged in)
+  frontend/src/pages/Admin.jsx         (Media tab, links to chat inbox and profile)
+  frontend/src/pages/Dashboard.jsx     (avatar, profile and messages buttons)
+  frontend/src/pages/MapPage.jsx       (type filter, popup details + directions; layout/CSS untouched)
+  frontend/src/pages/{Destinations,Hotels,GalleryPage}.jsx  (show published media)
+  frontend/src/styles/main.css         (rules ADDED at the end; navbar spacing tuned so the new icons fit)

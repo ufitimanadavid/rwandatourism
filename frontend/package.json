@@ -1,0 +1,21 @@
+{
+  "name": "alicia-tourism-frontend",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "vite build", "preview": "vite preview" },
+  "dependencies": {
+    "axios": "^1.7.7",
+    "framer-motion": "^11.11.0",
+    "i18next": "^23.15.1",
+    "leaflet": "^1.9.4",
+    "lucide-react": "^0.447.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-i18next": "^15.0.2",
+    "react-leaflet": "^4.2.1",
+    "react-router-dom": "^6.26.2",
+    "swiper": "^11.1.14"
+  },
+  "devDependencies": { "@vitejs/plugin-react": "^4.3.2", "vite": "^5.4.8" }
+}
