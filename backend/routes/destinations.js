@@ -7,69 +7,144 @@ import { validate } from "../middleware/validate.js";
 const router = Router();
 
 router.get("/categories", async (_req, res, next) => {
-  try { const [r] = await pool.query("SELECT * FROM destination_categories ORDER BY name"); res.json(r); }
-  catch (e) { next(e); }
+  try {
+    const result = await pool.query(
+      "SELECT * FROM destination_categories ORDER BY name"
+    );
+    res.json(result.rows);
+  } catch (e) {
+    next(e);
+  }
 });
 
 router.get("/", async (req, res, next) => {
   try {
     const { q, category } = req.query;
-    const where = ["d.is_published = 1"]; const args = [];
-    if (q) { where.push("(d.name LIKE ? OR d.description LIKE ? OR d.district LIKE ?)"); args.push(`%${q}%`, `%${q}%`, `%${q}%`); }
-    if (category) { where.push("c.slug = ?"); args.push(category); }
-    const [rows] = await pool.query(
+    const where = ["d.is_published = TRUE"];
+    const args = [];
+
+    if (q) {
+      args.push(`%${q}%`);
+      where.push(
+        `(d.name ILIKE $${args.length} OR d.description ILIKE $${args.length} OR d.district ILIKE $${args.length})`
+      );
+    }
+
+    if (category) {
+      args.push(category);
+      where.push(`c.slug = $${args.length}`);
+    }
+
+    const result = await pool.query(
       `SELECT d.*, c.slug AS category_slug, c.name AS category_name
-       FROM destinations d JOIN destination_categories c ON c.id = d.category_id
-       WHERE ${where.join(" AND ")} ORDER BY d.views DESC, d.name`, args);
-    res.json(rows);
-  } catch (e) { next(e); }
+       FROM destinations d
+       JOIN destination_categories c ON c.id = d.category_id
+       WHERE ${where.join(" AND ")}
+       ORDER BY d.views DESC, d.name`,
+      args
+    );
+
+    res.json(result.rows);
+  } catch (e) {
+    next(e);
+  }
 });
 
 router.get("/:slug", async (req, res, next) => {
   try {
-    const [rows] = await pool.query(
+    const result = await pool.query(
       `SELECT d.*, c.slug AS category_slug, c.name AS category_name
-       FROM destinations d JOIN destination_categories c ON c.id = d.category_id
-       WHERE d.slug = ? AND d.is_published = 1`, [req.params.slug]);
-    if (!rows[0]) return res.status(404).json({ message: "Destination not found" });
-    await pool.query("UPDATE destinations SET views = views + 1 WHERE id = ?", [rows[0].id]);
-    res.json(rows[0]);
-  } catch (e) { next(e); }
+       FROM destinations d
+       JOIN destination_categories c ON c.id = d.category_id
+       WHERE d.slug = $1 AND d.is_published = TRUE`,
+      [req.params.slug]
+    );
+
+    if (!result.rows[0]) {
+      return res.status(404).json({ message: "Destination not found" });
+    }
+
+    await pool.query(
+      "UPDATE destinations SET views = views + 1 WHERE id = $1",
+      [result.rows[0].id]
+    );
+
+    res.json(result.rows[0]);
+  } catch (e) {
+    next(e);
+  }
 });
 
 const rules = [
   body("name").trim().notEmpty(),
-  body("slug").trim().matches(/^[a-z0-9-]+$/).withMessage("Slug: lowercase letters, numbers, hyphens"),
+  body("slug").trim().matches(/^[a-z0-9-]+$/)
+    .withMessage("Slug: lowercase letters, numbers, hyphens"),
   body("category_id").isInt(),
-  body("latitude").optional({ checkFalsy: true }).isFloat({ min: -90, max: 90 }),
-  body("longitude").optional({ checkFalsy: true }).isFloat({ min: -180, max: 180 }),
+  body("latitude").optional({ checkFalsy: true })
+    .isFloat({ min: -90, max: 90 }),
+  body("longitude").optional({ checkFalsy: true })
+    .isFloat({ min: -180, max: 180 }),
   validate,
 ];
-const cols = (b) => [b.name, b.slug, b.category_id, b.province || null, b.district || null,
-  b.description || null, b.latitude || null, b.longitude || null, b.image_url || null,
-  b.is_published === false || b.is_published === 0 ? 0 : 1];
+
+const cols = (b) => [
+  b.name,
+  b.slug,
+  b.category_id,
+  b.province || null,
+  b.district || null,
+  b.description || null,
+  b.latitude || null,
+  b.longitude || null,
+  b.image_url || null,
+  b.is_published === false || b.is_published === 0 ? false : true,
+];
 
 router.post("/", requireAuth, requireAdmin, rules, async (req, res, next) => {
   try {
-    const [r] = await pool.query(
-      `INSERT INTO destinations (name,slug,category_id,province,district,description,latitude,longitude,image_url,is_published)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`, cols(req.body));
-    res.status(201).json({ id: r.insertId });
-  } catch (e) { next(e); }
+    const result = await pool.query(
+      `INSERT INTO destinations
+       (name, slug, category_id, province, district, description,
+        latitude, longitude, image_url, is_published)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       RETURNING id`,
+      cols(req.body)
+    );
+
+    res.status(201).json({ id: result.rows[0].id });
+  } catch (e) {
+    next(e);
+  }
 });
 
 router.put("/:id", requireAuth, requireAdmin, rules, async (req, res, next) => {
   try {
     await pool.query(
-      `UPDATE destinations SET name=?,slug=?,category_id=?,province=?,district=?,description=?,latitude=?,longitude=?,image_url=?,is_published=? WHERE id=?`,
-      [...cols(req.body), req.params.id]);
+      `UPDATE destinations
+       SET name=$1, slug=$2, category_id=$3, province=$4, district=$5,
+           description=$6, latitude=$7, longitude=$8, image_url=$9,
+           is_published=$10
+       WHERE id=$11`,
+      [...cols(req.body), req.params.id]
+    );
+
     res.json({ message: "Updated" });
-  } catch (e) { next(e); }
+  } catch (e) {
+    next(e);
+  }
 });
 
 router.delete("/:id", requireAuth, requireAdmin, async (req, res, next) => {
-  try { await pool.query("DELETE FROM destinations WHERE id=?", [req.params.id]); res.json({ message: "Deleted" }); }
-  catch (e) { next(e); }
+  try {
+    await pool.query(
+      "DELETE FROM destinations WHERE id = $1",
+      [req.params.id]
+    );
+
+    res.json({ message: "Deleted" });
+  } catch (e) {
+    next(e);
+  }
 });
 
 export default router;

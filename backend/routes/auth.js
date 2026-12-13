@@ -1,3 +1,4 @@
+cat > routes/auth.js <<'EOF'
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -19,7 +20,8 @@ const sign = (u, remember) =>
 
 const publicUser = (u) => ({
   id: u.id, full_name: u.full_name, email: u.email, phone: u.phone,
-  country: u.country, role: u.role, language: u.language, profile_image: u.profile_image || null,
+  country: u.country, role: u.role, language: u.language,
+  profile_image: u.profile_image || null,
 });
 
 const strongPassword = body("password")
@@ -27,7 +29,6 @@ const strongPassword = body("password")
   .matches(/[A-Za-z]/).withMessage("Password needs a letter")
   .matches(/\d/).withMessage("Password needs a number");
 
-// Public registration ALWAYS creates role USER. A role field in the body is ignored.
 router.post(
   "/register", authLimiter,
   body("full_name").trim().isLength({ min: 2, max: 120 }).withMessage("Full name is required"),
@@ -41,15 +42,19 @@ router.post(
   async (req, res, next) => {
     try {
       const { full_name, email, phone, country, password } = req.body;
-      const [exists] = await pool.query("SELECT id FROM users WHERE email = ?", [email]);
-      if (exists.length) return res.status(409).json({ message: "This email is already registered" });
+      const exists = await pool.query("SELECT id FROM users WHERE email = $1", [email]);
+      if (exists.rows.length) return res.status(409).json({ message: "This email is already registered" });
+
       const hash = await bcrypt.hash(password, 12);
-      const [r] = await pool.query(
-        "INSERT INTO users (full_name,email,phone,country,password_hash,role) VALUES (?,?,?,?,?, 'USER')",
+      const result = await pool.query(
+        "INSERT INTO users (full_name,email,phone,country,password_hash,role) VALUES ($1,$2,$3,$4,$5,'USER') RETURNING id",
         [full_name, email, phone || null, country || null, hash]
       );
-      res.status(201).json({ message: "Account created. You can now log in.", id: r.insertId });
-    } catch (e) { next(e); }
+      res.status(201).json({ message: "Account created. You can now log in.", id: result.rows[0].id });
+    } catch (e) {
+      if (e.code === "23505") return res.status(409).json({ message: "This email is already registered" });
+      next(e);
+    }
   }
 );
 
@@ -61,8 +66,8 @@ router.post(
   async (req, res, next) => {
     try {
       const { email, password, remember } = req.body;
-      const [rows] = await pool.query("SELECT * FROM users WHERE email = ?", [email]);
-      const user = rows[0];
+      const result = await pool.query("SELECT * FROM users WHERE email = $1", [email]);
+      const user = result.rows[0];
       const ok = user && (await bcrypt.compare(password, user.password_hash));
       if (!ok) return res.status(401).json({ message: "Incorrect email or password" });
       res.json({ token: sign(user, !!remember), user: publicUser(user) });
@@ -72,9 +77,9 @@ router.post(
 
 router.get("/me", requireAuth, async (req, res, next) => {
   try {
-    const [rows] = await pool.query("SELECT * FROM users WHERE id = ?", [req.user.id]);
-    if (!rows[0]) return res.status(404).json({ message: "User not found" });
-    res.json(publicUser(rows[0]));
+    const result = await pool.query("SELECT * FROM users WHERE id = $1", [req.user.id]);
+    if (!result.rows[0]) return res.status(404).json({ message: "User not found" });
+    res.json(publicUser(result.rows[0]));
   } catch (e) { next(e); }
 });
 
@@ -86,34 +91,38 @@ router.put("/me", requireAuth,
   async (req, res, next) => {
     try {
       const { full_name, phone, country, language } = req.body;
-      await pool.query("UPDATE users SET full_name=?, phone=?, country=?, language=COALESCE(?,language) WHERE id=?",
-        [full_name, phone || null, country || null, language || null, req.user.id]);
+      await pool.query(
+        "UPDATE users SET full_name=$1, phone=$2, country=$3, language=COALESCE($4,language) WHERE id=$5",
+        [full_name, phone || null, country || null, language || null, req.user.id]
+      );
       res.json({ message: "Profile updated" });
     } catch (e) { next(e); }
-  });
+  }
+);
 
 router.post("/forgot-password", authLimiter, body("email").isEmail().normalizeEmail(), validate,
   async (req, res, next) => {
-    // Same response whether or not the email exists.
     const generic = { message: "If that email is registered, a reset link has been sent." };
     try {
-      const [rows] = await pool.query("SELECT id FROM users WHERE email = ?", [req.body.email]);
-      if (rows[0]) {
+      const result = await pool.query("SELECT id FROM users WHERE email = $1", [req.body.email]);
+      if (result.rows[0]) {
         const token = crypto.randomBytes(32).toString("hex");
         const hash = crypto.createHash("sha256").update(token).digest("hex");
         await pool.query(
-          "INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?,?, DATE_ADD(NOW(), INTERVAL 1 HOUR))",
-          [rows[0].id, hash]
+          "INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1,$2,NOW() + INTERVAL '1 hour')",
+          [result.rows[0].id, hash]
         );
         const link = `${process.env.FRONTEND_URL}/reset-password/${token}`;
         await sendMail({
-          to: req.body.email, subject: "Reset your ALICIA TOURISM RWANDA password",
+          to: req.body.email,
+          subject: "Reset your ALICIA TOURISM RWANDA password",
           text: `Open this link within 1 hour to reset your password: ${link}`,
         }).catch((e) => console.error("[mail]", e.message));
       }
       res.json(generic);
     } catch (e) { next(e); }
-  });
+  }
+);
 
 router.post("/reset-password/:token", authLimiter,
   strongPassword,
@@ -122,14 +131,20 @@ router.post("/reset-password/:token", authLimiter,
   async (req, res, next) => {
     try {
       const hash = crypto.createHash("sha256").update(req.params.token).digest("hex");
-      const [rows] = await pool.query(
-        "SELECT id, user_id FROM password_resets WHERE token_hash=? AND used=0 AND expires_at > NOW()", [hash]);
-      if (!rows[0]) return res.status(400).json({ message: "This reset link is invalid or has expired" });
+      const result = await pool.query(
+        "SELECT id, user_id FROM password_resets WHERE token_hash=$1 AND used=FALSE AND expires_at > NOW()",
+        [hash]
+      );
+      if (!result.rows[0]) return res.status(400).json({ message: "This reset link is invalid or has expired" });
+
+      const reset = result.rows[0];
       const pw = await bcrypt.hash(req.body.password, 12);
-      await pool.query("UPDATE users SET password_hash=? WHERE id=?", [pw, rows[0].user_id]);
-      await pool.query("UPDATE password_resets SET used=1 WHERE user_id=?", [rows[0].user_id]);
+      await pool.query("UPDATE users SET password_hash=$1 WHERE id=$2", [pw, reset.user_id]);
+      await pool.query("UPDATE password_resets SET used=TRUE WHERE user_id=$1", [reset.user_id]);
       res.json({ message: "Password updated. You can now log in." });
     } catch (e) { next(e); }
-  });
+  }
+);
 
 export default router;
+EOF

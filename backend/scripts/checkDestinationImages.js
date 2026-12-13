@@ -1,5 +1,5 @@
 // npm run check-images [path-to-frontend]
-// READ-ONLY audit: lists every destination in MySQL and tells you which have a working photo.
+// READ-ONLY audit: lists every destination in PostgreSQL and tells you which have a working photo.
 // It never changes the database or any file.
 import "dotenv/config";
 import fs from "fs";
@@ -27,7 +27,7 @@ function pathFor(slug) {
   return g ? g[1] : null;
 }
 
-const [rows] = await pool.query("SELECT d.id, d.slug, d.name, d.image_url, d.is_published, c.name AS category FROM destinations d JOIN destination_categories c ON c.id=d.category_id ORDER BY d.name");
+const { rows } = await pool.query("SELECT d.id, d.slug, d.name, d.image_url, d.is_published, c.name AS category FROM destinations d JOIN destination_categories c ON c.id=d.category_id ORDER BY d.name");
 const seen = new Map(); let problems = 0;
 console.log(`\nDestinations in database: ${rows.length}   (images.js: ${imagesJs})\n`);
 for (const d of rows) {

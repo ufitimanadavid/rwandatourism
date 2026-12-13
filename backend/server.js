@@ -55,8 +55,13 @@ app.use((err, _req, res, _next) => {
 });
 
 const port = Number(process.env.PORT || 5000);
-app.listen(port, async () => {
-  console.log(`API running on http://localhost:${port}`);
-  try { await testConnection(); console.log("MySQL connected"); }
-  catch (e) { console.error("MySQL NOT connected:", e.code || e.message, "- is XAMPP MySQL started and the database imported?"); }
+
+app.listen(port, "0.0.0.0", async () => {
+  console.log(`API running on port ${port}`);
+  try {
+    await testConnection();
+    console.log("PostgreSQL connected");
+  } catch (e) {
+    console.error("PostgreSQL NOT connected:", e.code || e.message);
+  }
 });
